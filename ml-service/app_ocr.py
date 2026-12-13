@@ -1,6 +1,6 @@
 """
 SkyWings Computer Vision (OCR) - FastAPI Service
-Uses PassportEye (MRZ) with data cleaning and image format conversion.
+Uses PassportEye (MRZ) with data cleaning and Windows compatibility.
 """
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from pydantic import BaseModel
@@ -9,6 +9,11 @@ from PIL import Image
 import io
 import re
 import os
+import tempfile
+import pytesseract
+
+# 🚨 Windows Tesseract Path (আপনার ইনস্টলেশন অনুযায়ী পাথ ঠিক আছে কিনা দেখুন)
+pytesseract.pytesseract.tesseract_cmd = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
 
 app = FastAPI(title="SkyWings OCR Service")
 
@@ -26,7 +31,8 @@ async def scan_document(file: UploadFile = File(...)):
         if image.mode in ("RGBA", "P"):
             image = image.convert("RGB")
             
-        temp_path = "/tmp/temp_passport.jpg"
+        # 🚨 FIX: Use Windows compatible temp directory
+        temp_path = os.path.join(tempfile.gettempdir(), "temp_passport.jpg")
         image.save(temp_path, format="JPEG")
         
         mrz = read_mrz(temp_path)
@@ -47,13 +53,11 @@ async def scan_document(file: UploadFile = File(...)):
             surname = mrz_data.get('surname', '').replace('<', ' ').strip()
             names = mrz_data.get('names', '').replace('<', ' ').strip()
             
-            # Combine name
             full_name = f"{surname} {names}".strip()
             
             # Remove trailing 'K's (caused by OCR misreading '<')
-            # And remove extra spaces
             full_name = re.sub(r'K+$', '', full_name).strip()
-            full_name = re.sub(r'\s+', ' ', full_name) # replace multiple spaces with single space
+            full_name = re.sub(r'\s+', ' ', full_name) 
             
             data["name"] = full_name
             
@@ -64,7 +68,6 @@ async def scan_document(file: UploadFile = File(...)):
                 
             # --- 3. Clean Document Number ---
             doc_num = mrz_data.get('number', '')
-            # Remove any trailing '<' or non-alphanumeric characters
             doc_num = re.sub(r'[^A-Z0-9]', '', doc_num.upper())
             data["document_number"] = doc_num
             

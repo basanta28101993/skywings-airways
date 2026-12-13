@@ -51,3 +51,10 @@ __pycache__/
 *.csv
 feature_store/
 ml-service/models/**/artifacts/
+
+# Python Virtual Environment
+venv/
+ml-service/venv/
+**/__pycache__/
+*.pyc
+
